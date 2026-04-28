@@ -1,0 +1,189 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: health-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: health_platform
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    command: [
+      'mysqld',
+      '--character-set-server=utf8mb4',
+      '--collation-server=utf8mb4_unicode_ci',
+      '--default-time-zone=+8:00'
+    ]
+    networks:
+      - health-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: health-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123456
+      TZ: Asia/Shanghai
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - health-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: Dockerfile-eureka
+    container_name: health-eureka
+    ports:
+      - "8761:8761"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: docker
+    networks:
+      - health-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile-service
+      args:
+        SERVICE_NAME: auth-service
+    container_name: health-auth
+    ports:
+      - "8081:8081"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_SERVICE_URL: http://eureka-server:8761/eureka/
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: health_platform
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    networks:
+      - health-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  health-archive-service:
+    build:
+      context: .
+      dockerfile: Dockerfile-service
+      args:
+        SERVICE_NAME: health-archive-service
+    container_name: health-archive
+    ports:
+      - "8082:8082"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_SERVICE_URL: http://eureka-server:8761/eureka/
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: health_platform
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    networks:
+      - health-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  vital-signs-service:
+    build:
+      context: .
+      dockerfile: Dockerfile-service
+      args:
+        SERVICE_NAME: vital-signs-service
+    container_name: health-vitals
+    ports:
+      - "8083:8083"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_SERVICE_URL: http://eureka-server:8761/eureka/
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: health_platform
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    networks:
+      - health-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  gateway-server:
+    build:
+      context: .
+      dockerfile: Dockerfile-gateway
+    container_name: health-gateway
+    ports:
+      - "9000:9000"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_SERVICE_URL: http://eureka-server:8761/eureka/
+    networks:
+      - health-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: health-frontend
+    ports:
+      - "80:80"
+    environment:
+      TZ: Asia/Shanghai
+    networks:
+      - health-network
+    depends_on:
+      - gateway-server
+
+volumes:
+  mysql-data:
+  minio-data:
+
+networks:
+  health-network:
+    driver: bridge
