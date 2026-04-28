@@ -251,6 +251,44 @@ CREATE TABLE medical_report (
 -- 6. 健康评估与预警相关表
 -- =============================================
 
+-- 预警规则表
+DROP TABLE IF EXISTS alert_rule;
+CREATE TABLE alert_rule (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '规则ID',
+    rule_name VARCHAR(100) NOT NULL COMMENT '规则名称',
+    rule_code VARCHAR(50) NOT NULL COMMENT '规则编码',
+    alert_type TINYINT NOT NULL COMMENT '预警类型：1-血压异常，2-血糖异常，3-心率异常，4-体温异常，5-血氧异常，6-体重异常',
+    data_field VARCHAR(50) NOT NULL COMMENT '数据字段：systolicPressure, diastolicPressure, heartRate, temperature, oxygenSaturation, bloodGlucose, weight',
+    operator VARCHAR(20) NOT NULL COMMENT '比较运算符：gt, lt, gte, lte, eq, ne, between',
+    threshold_value VARCHAR(100) COMMENT '阈值（多个用逗号分隔）',
+    threshold_max VARCHAR(100) COMMENT '最大阈值（用于between）',
+    alert_level TINYINT DEFAULT 2 COMMENT '预警级别：1-轻度，2-中度，3-重度',
+    alert_title VARCHAR(200) COMMENT '预警标题模板',
+    alert_content VARCHAR(500) COMMENT '预警内容模板',
+    reference_range VARCHAR(100) COMMENT '参考范围',
+    enabled TINYINT DEFAULT 1 COMMENT '是否启用：0-禁用，1-启用',
+    sort_order INT DEFAULT 0 COMMENT '排序顺序',
+    deleted TINYINT DEFAULT 0 COMMENT '是否删除：0-否，1-是',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    UNIQUE KEY uk_rule_code (rule_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预警规则表';
+
+-- 初始化预警规则数据
+INSERT INTO alert_rule (rule_name, rule_code, alert_type, data_field, operator, threshold_value, threshold_max, alert_level, alert_title, alert_content, reference_range, enabled, sort_order) VALUES
+('收缩压过高', 'SYSTOLIC_PRESSURE_HIGH', 1, 'systolicPressure', 'gt', '140', NULL, 3, '血压异常警告', '您的最近血压测量值为{value} mmHg，收缩压超出正常范围(≤140 mmHg)，建议及时就医检查。', '≤140 mmHg', 1, 1),
+('舒张压过高', 'DIASTOLIC_PRESSURE_HIGH', 1, 'diastolicPressure', 'gt', '90', NULL, 3, '血压异常警告', '您的最近血压测量值为{value} mmHg，舒张压超出正常范围(≤90 mmHg)，建议及时就医检查。', '≤90 mmHg', 1, 2),
+('收缩压偏低', 'SYSTOLIC_PRESSURE_LOW', 1, 'systolicPressure', 'lt', '90', NULL, 2, '血压偏低提醒', '您的最近血压测量值为{value} mmHg，收缩压偏低(≥90 mmHg)，请注意休息。', '≥90 mmHg', 1, 3),
+('舒张压偏低', 'DIASTOLIC_PRESSURE_LOW', 1, 'diastolicPressure', 'lt', '60', NULL, 2, '血压偏低提醒', '您的最近血压测量值为{value} mmHg，舒张压偏低(≥60 mmHg)，请注意休息。', '≥60 mmHg', 1, 4),
+('心率过快', 'HEART_RATE_HIGH', 3, 'heartRate', 'gt', '100', NULL, 2, '心率过快警告', '您的最近心率测量值为{value} 次/分，超出正常范围(60-100 次/分)，请注意休息。', '60-100 次/分', 1, 5),
+('心率过缓', 'HEART_RATE_LOW', 3, 'heartRate', 'lt', '60', NULL, 2, '心率过缓提醒', '您的最近心率测量值为{value} 次/分，低于正常范围(60-100 次/分)。', '60-100 次/分', 1, 6),
+('血糖偏高', 'BLOOD_GLUCOSE_HIGH', 2, 'bloodGlucose', 'gt', '7.0', NULL, 3, '血糖异常警告', '您的最近血糖测量值为{value} mmol/L，超出正常范围(3.9-6.1 mmol/L)，请注意控制饮食。', '3.9-6.1 mmol/L', 1, 7),
+('血糖偏低', 'BLOOD_GLUCOSE_LOW', 2, 'bloodGlucose', 'lt', '3.9', NULL, 2, '血糖偏低提醒', '您的最近血糖测量值为{value} mmol/L，低于正常范围(3.9-6.1 mmol/L)，请及时补充能量。', '3.9-6.1 mmol/L', 1, 8),
+('体温过高', 'TEMPERATURE_HIGH', 4, 'temperature', 'gt', '37.3', NULL, 2, '体温异常警告', '您的最近体温测量值为{value} °C，超出正常范围(36.1-37.2 °C)，可能有发热症状。', '36.1-37.2 °C', 1, 9),
+('体温过低', 'TEMPERATURE_LOW', 4, 'temperature', 'lt', '36.1', NULL, 2, '体温偏低提醒', '您的最近体温测量值为{value} °C，低于正常范围(36.1-37.2 °C)，请注意保暖。', '36.1-37.2 °C', 1, 10),
+('血氧偏低', 'OXYGEN_SATURATION_LOW', 3, 'oxygenSaturation', 'lt', '95', NULL, 3, '血氧饱和度异常', '您的最近血氧饱和度为{value}%，低于正常范围(≥95%)，请注意呼吸状态。', '≥95%', 1, 11),
+('体重偏胖', 'WEIGHT_OVER', 6, 'weight', 'gt', '100', NULL, 2, '体重提醒', '您的体重为{value} kg，请注意控制体重。', '参考标准', 1, 12);
+
 -- 健康评估表
 DROP TABLE IF EXISTS health_assessment;
 CREATE TABLE health_assessment (

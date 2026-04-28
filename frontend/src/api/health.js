@@ -53,3 +53,52 @@ export function addVitals(data) {
     data
   })
 }
+
+export function exportHealthData(params) {
+  return request({
+    url: '/vitals/export/pdf',
+    method: 'get',
+    params,
+    responseType: 'blob'
+  })
+}
+
+export function exportExcel(params) {
+  return request({
+    url: '/vitals/export/excel',
+    method: 'get',
+    params,
+    responseType: 'blob'
+  })
+}
+
+export function generateShareLink(recordId, expireMinutes) {
+  return request({
+    url: `/vitals/share/${recordId}`,
+    method: 'post',
+    params: { expireMinutes }
+  })
+}
+
+export function getAlertList(params) {
+  return request({
+    url: '/alerts/list',
+    method: 'get',
+    params
+  })
+}
+
+export function getAlertConfig() {
+  return request({
+    url: '/alerts/config',
+    method: 'get'
+  })
+}
+
+export function updateAlertStatus(alertId, status, remark) {
+  return request({
+    url: `/alerts/${alertId}/status`,
+    method: 'put',
+    params: { status, remark }
+  })
+}

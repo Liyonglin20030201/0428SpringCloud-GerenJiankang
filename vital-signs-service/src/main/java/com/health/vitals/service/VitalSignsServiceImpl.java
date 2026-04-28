@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.health.common.constant.CommonConstants;
 import com.health.common.entity.VitalSigns;
 import com.health.common.vo.HealthTrendVO;
+import com.health.common.vo.ShareLinkVO;
 import com.health.vitals.mapper.VitalSignsMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,9 @@ import java.util.stream.Collectors;
 public class VitalSignsServiceImpl extends ServiceImpl<VitalSignsMapper, VitalSigns> implements VitalSignsService {
 
     private final VitalSignsMapper vitalSignsMapper;
+    private final ExportService exportService;
+    private final PdfExportService pdfExportService;
+    private final ShareService shareService;
 
     @Override
     public VitalSigns getLatestByUserId(Long userId) {
@@ -117,5 +121,22 @@ public class VitalSignsServiceImpl extends ServiceImpl<VitalSignsMapper, VitalSi
         }
         vitalSigns.setDeleted(CommonConstants.NOT_DELETED);
         return save(vitalSigns);
+    }
+
+    @Override
+    public byte[] exportToExcel(Long userId, LocalDateTime startDate, LocalDateTime endDate) {
+        List<VitalSigns> list = getByUserId(userId, startDate, endDate, 1000);
+        return exportService.exportToExcel(list);
+    }
+
+    @Override
+    public byte[] exportToPdf(Long userId, String userName, LocalDateTime startDate, LocalDateTime endDate) {
+        List<VitalSigns> list = getByUserId(userId, startDate, endDate, 1000);
+        return pdfExportService.exportToPdf(userId, userName, list);
+    }
+
+    @Override
+    public ShareLinkVO generateShareLink(Long userId, Long recordId, Integer expireMinutes) {
+        return shareService.generateShareLink(userId, recordId, expireMinutes);
     }
 }

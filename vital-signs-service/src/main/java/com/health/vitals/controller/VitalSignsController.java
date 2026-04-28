@@ -6,14 +6,21 @@ import com.health.common.result.PageResult;
 import com.health.common.result.Result;
 import com.health.common.util.JwtUtil;
 import com.health.common.vo.HealthTrendVO;
+import com.health.common.vo.ShareLinkVO;
 import com.health.vitals.service.VitalSignsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Tag(name = "体征数据接口", description = "体征数据录入与查询接口")
@@ -96,5 +103,65 @@ public class VitalSignsController {
         Long userId = JwtUtil.getUserId(actualToken);
         boolean result = vitalSignsService.addVitalSigns(vitalSigns, userId);
         return Result.success(result);
+    }
+
+    @Operation(summary = "导出Excel")
+    @GetMapping("/export/excel")
+    public ResponseEntity<byte[]> exportExcel(
+            @RequestHeader("Authorization") String token,
+            @RequestParam(value = "startDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startDate,
+            @RequestParam(value = "endDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endDate) {
+        String actualToken = token.replace("Bearer ", "");
+        Long userId = JwtUtil.getUserId(actualToken);
+        
+        byte[] data = vitalSignsService.exportToExcel(userId, startDate, endDate);
+        
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        String fileName = "体征数据_" + userId + "_" + timestamp + ".xlsx";
+        
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        headers.setContentDispositionFormData("attachment", URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(data);
+    }
+
+    @Operation(summary = "导出PDF")
+    @GetMapping("/export/pdf")
+    public ResponseEntity<byte[]> exportPdf(
+            @RequestHeader("Authorization") String token,
+            @RequestParam(value = "startDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startDate,
+            @RequestParam(value = "endDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endDate) {
+        String actualToken = token.replace("Bearer ", "");
+        Long userId = JwtUtil.getUserId(actualToken);
+        String username = JwtUtil.getUsername(actualToken);
+        
+        byte[] data = vitalSignsService.exportToPdf(userId, username, startDate, endDate);
+        
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        String fileName = "体征数据_" + userId + "_" + timestamp + ".pdf";
+        
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(data);
+    }
+
+    @Operation(summary = "生成分享链接和二维码")
+    @PostMapping("/share/{recordId}")
+    public Result<ShareLinkVO> generateShareLink(
+            @PathVariable("recordId") Long recordId,
+            @RequestParam(value = "expireMinutes", required = false, defaultValue = "1440") Integer expireMinutes,
+            @RequestHeader("Authorization") String token) {
+        String actualToken = token.replace("Bearer ", "");
+        Long userId = JwtUtil.getUserId(actualToken);
+        
+        ShareLinkVO shareLink = vitalSignsService.generateShareLink(userId, recordId, expireMinutes);
+        return Result.success(shareLink);
     }
 }

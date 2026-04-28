@@ -158,7 +158,7 @@ import {
   Warning,
   Clock
 } from '@element-plus/icons-vue'
-import { getLatestVitals, getVitalsTrend, addVitals } from '@/api/health'
+import { getLatestVitals, getVitalsTrend, addVitals, getAlertList } from '@/api/health'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 
@@ -211,22 +211,7 @@ const vitalsForm = reactive({
   weight: null
 })
 
-const alerts = ref([
-  {
-    title: '血压异常警告',
-    content: '您的最近血压测量值为145/95 mmHg，超出正常范围，建议及时就医检查。',
-    time: '2024-01-15 09:30',
-    type: 'danger',
-    urgent: true
-  },
-  {
-    title: '用药提醒',
-    content: '请记得服用降压药硝苯地平缓释片，每日一次。',
-    time: '2024-01-15 08:00',
-    type: 'warning',
-    urgent: false
-  }
-])
+const alerts = ref([])
 
 const bloodPressureStatus = computed(() => {
   if (!latestVitals.value) return ''
@@ -389,9 +374,41 @@ const handleResize = () => {
   trendChart?.resize()
 }
 
+const fetchAlerts = async () => {
+  try {
+    const res = await getAlertList({ limit: 10 })
+    if (res.code === 200 && res.data) {
+      alerts.value = res.data.map(alert => {
+        let type = 'info'
+        if (alert.alertLevel === 3) {
+          type = 'danger'
+        } else if (alert.alertLevel === 2) {
+          type = 'warning'
+        } else if (alert.alertLevel === 1) {
+          type = 'primary'
+        }
+        
+        return {
+          id: alert.id,
+          title: alert.title,
+          content: alert.content,
+          time: alert.createTime ? dayjs(alert.createTime).format('YYYY-MM-DD HH:mm') : '',
+          type: type,
+          urgent: alert.alertLevel === 3,
+          status: alert.status,
+          alertLevel: alert.alertLevel
+        }
+      })
+    }
+  } catch (error) {
+    console.error('获取预警列表失败:', error)
+  }
+}
+
 onMounted(() => {
   fetchLatestVitals()
   fetchTrendData()
+  fetchAlerts()
   nextTick(initChart)
   window.addEventListener('resize', handleResize)
 })
